@@ -16,7 +16,7 @@ export type Plan = {
   description: string | null;
   amount: number;
   currency: string;
-  interval: string;
+  billing_interval: string;
   interval_count: number;
   created_at: string;
 };

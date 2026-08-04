@@ -1,38 +1,56 @@
-import Database from "better-sqlite3";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import fs from "node:fs";
 import path from "node:path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "platter.db");
 const SCHEMA_PATH = path.join(process.cwd(), "lib", "db", "schema.sql");
 
-// Cache the connection on globalThis so both dev-mode hot reload and
-// repeated module imports within the same process reuse one handle.
-declare global {
-  var __platterDb: Database.Database | undefined;
+let cachedSql: NeonQueryFunction<false, false> | undefined;
+
+// Lazy on purpose, same reasoning as the old sqlite client: reading
+// DATABASE_URL and constructing the client at module-import time would
+// throw during Next's build-time page-data collection (which imports every
+// route module without invoking it) whenever the env var isn't set yet —
+// e.g. before a Postgres store has been attached to the Vercel project.
+export function getSql(): NeonQueryFunction<false, false> {
+  if (!cachedSql) {
+    const connectionString = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
+    if (!connectionString) {
+      throw new Error(
+        "DATABASE_URL (or POSTGRES_URL) is not set — attach a Postgres store to this project (Vercel Postgres / Neon) and pull its env vars."
+      );
+    }
+    cachedSql = neon(connectionString);
+  }
+  return cachedSql;
 }
 
-function openDb(): Database.Database {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const db = new Database(DB_PATH);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(fs.readFileSync(SCHEMA_PATH, "utf-8"));
-  return db;
-}
+// Memoized per warm instance. CREATE TABLE/INDEX IF NOT EXISTS is
+// idempotent, so re-running it on a cold start is harmless — just a few
+// extra ms, not a correctness issue.
+let schemaReady: Promise<void> | null = null;
 
-// Lazy on purpose: the connection only opens on first real query, not on
-// module import. Next.js's build-time page-data collection imports every
-// route module (without invoking the handlers) across several parallel
-// worker processes — eagerly opening the db as a top-level import side
-// effect raced those workers against the same sqlite file (SQLITE_BUSY on
-// `journal_mode = WAL`). Deferring to first use means build-time imports
-// never touch the file at all.
-export function getDb(): Database.Database {
-  if (!globalThis.__platterDb) {
-    globalThis.__platterDb = openDb();
+export function ensureSchema(): Promise<void> {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      // Strip comment LINES before splitting on ";" — a comment block sitting
+      // between two statements would otherwise get bundled onto the front of
+      // the next statement, and a naive "does this chunk start with --" check
+      // would then filter out that entire (comment + real statement) chunk.
+      const withoutComments = fs
+        .readFileSync(SCHEMA_PATH, "utf-8")
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("--"))
+        .join("\n");
+
+      const statements = withoutComments
+        .split(";")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+
+      for (const statement of statements) {
+        await getSql().query(statement);
+      }
+    })();
   }
-  return globalThis.__platterDb;
+  return schemaReady;
 }

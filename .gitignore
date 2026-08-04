@@ -37,10 +37,6 @@ yarn-error.log*
 # vercel
 .vercel
 
-# sqlite data (local prototype db, contains sandbox test data)
-/data/*.db
-/data/*.db-*
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -10,7 +10,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   try {
     const outcome = await runRenewal(id);
-    return NextResponse.json({ outcome, events: listEvents(id) });
+    return NextResponse.json({ outcome, events: await listEvents(id) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 400 });
   }

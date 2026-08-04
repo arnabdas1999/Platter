@@ -6,10 +6,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
 
   try {
-    sendSimulatedNotice(id);
+    await sendSimulatedNotice(id);
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 404 });
   }
 
-  return NextResponse.json({ subscription: getSubscription(id), events: listEvents(id) });
+  return NextResponse.json({ subscription: await getSubscription(id), events: await listEvents(id) });
 }

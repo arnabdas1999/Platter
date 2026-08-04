@@ -7,7 +7,7 @@ import { runRenewal } from "@/lib/billing/renew";
 // It does exactly two things: find what's due, and hand each one to
 // runRenewal — the gate check lives entirely inside runRenewal, not here.
 export async function POST() {
-  const due = listDueSubscriptions();
+  const due = await listDueSubscriptions();
 
   const results = [];
   for (const subscription of due) {

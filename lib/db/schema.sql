@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS plans (
   description TEXT,
   amount INTEGER NOT NULL,
   currency TEXT NOT NULL,
-  interval TEXT NOT NULL,
+  billing_interval TEXT NOT NULL,
   interval_count INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );

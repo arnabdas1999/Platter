@@ -16,15 +16,16 @@ export type NoticeGateResult =
  * of the event log, no writes — so it's trivial to unit test and to audit
  * independent of whatever the caller does with the answer.
  */
-export function evaluateNoticeGate(
+export async function evaluateNoticeGate(
   subscriptionId: string,
   scheduledAt: string,
   windowHours: number = DEFAULT_NOTICE_WINDOW_HOURS
-): NoticeGateResult {
+): Promise<NoticeGateResult> {
   const scheduled = new Date(scheduledAt).getTime();
   const windowStart = scheduled - windowHours * 60 * 60 * 1000;
 
-  const notices = listEvents(subscriptionId).filter((e) => e.type === "notice_sent");
+  const events = await listEvents(subscriptionId);
+  const notices = events.filter((e) => e.type === "notice_sent");
 
   const qualifying = notices.find((e) => {
     const occurredAt = new Date(e.occurred_at).getTime();

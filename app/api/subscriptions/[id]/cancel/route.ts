@@ -6,8 +6,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
 
   try {
-    const subscription = cancelSubscription(id);
-    return NextResponse.json({ subscription, events: listEvents(id) });
+    const subscription = await cancelSubscription(id);
+    return NextResponse.json({ subscription, events: await listEvents(id) });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message }, { status: 404 });
   }

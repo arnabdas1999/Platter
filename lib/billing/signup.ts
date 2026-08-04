@@ -33,7 +33,7 @@ export async function startSubscription(input: {
     throw new Error("HYPERSWITCH_CUSTOMER_ID is not set");
   }
 
-  const plan = getPlan(input.planId);
+  const plan = await getPlan(input.planId);
   if (!plan) {
     return { ok: false, error: `Unknown plan: ${input.planId}` };
   }
@@ -55,7 +55,7 @@ export async function startSubscription(input: {
   const card = (data.payment_method_data as { card?: { last4?: string; card_network?: string } } | undefined)
     ?.card;
 
-  const subscription = createSubscription({
+  const subscription = await createSubscription({
     customerId,
     planId: plan.id,
     status: "trialing",
@@ -68,7 +68,7 @@ export async function startSubscription(input: {
     cardBrand: card?.card_network ?? null,
   });
 
-  recordEvent({
+  await recordEvent({
     subscriptionId: subscription.id,
     type: "consent_given",
     paymentId: data.payment_id,

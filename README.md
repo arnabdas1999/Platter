@@ -16,7 +16,7 @@ The only simulated thing is **time**, and it's isolated to two places, both unde
 
 ```
 lib/hyperswitch.ts          Verified Hyperswitch request shapes (CIT, MIT) — one source of truth
-lib/db/                     SQLite: plans, subscriptions, append-only events
+lib/db/                     Postgres (Neon/Vercel Postgres): plans, subscriptions, append-only events
 lib/billing/
   notice-gate.ts            Pure function: was a notice sent in the required window? (no side effects)
   renew.ts                  runRenewal — the ONE place a renewal charge fires. Gate check, then charge.
@@ -42,14 +42,25 @@ The event log (`events` table) is append-only by convention and is the actual pr
 
 ## Setup
 
-1. Copy `.env.example` to `.env.local` and fill in:
+1. Provision a Postgres store (Vercel Postgres, powered by Neon — attach it to the project from the Vercel dashboard's Storage tab)
+2. Copy `.env.example` to `.env.local` and fill in:
+   - `DATABASE_URL` — from the Postgres store above (or run `vercel env pull .env.local` once the project is linked and the store is attached)
    - `HYPERSWITCH_SECRET_KEY` — your sandbox secret key
    - `HYPERSWITCH_PROFILE_ID` — a business profile with Braintree attached (the CIT/MIT calls pin `connector: ["braintree"]`)
    - `HYPERSWITCH_CUSTOMER_ID` — any customer ID; Hyperswitch creates it implicitly on first use
-2. `npm run dev`
-3. Open http://localhost:3000
+3. `npm run dev`
+4. Open http://localhost:3000
 
-The SQLite file (`data/platter.db`) is created on first use and is gitignored — delete it any time to start fresh.
+The schema applies itself on first query (`lib/db/client.ts`'s `ensureSchema`) — no separate migration step.
+
+## Deployment (Vercel)
+
+1. Push to GitHub, then import the repo at vercel.com/new
+2. In the project's Storage tab, attach a Postgres store — this injects `DATABASE_URL` automatically, no manual copying
+3. In Settings → Environment Variables, add the Hyperswitch vars (`HYPERSWITCH_SECRET_KEY`, `HYPERSWITCH_PROFILE_ID`, `HYPERSWITCH_CUSTOMER_ID`) plus any of the `NOTICE_*`/`TRIAL_*`/`TEST_CARD_*` overrides you want different from the defaults baked into the code
+4. Deploy — every push to the connected branch redeploys automatically after the first deploy
+
+Why Postgres and not the SQLite file this started with: Vercel's serverless functions have an ephemeral, mostly-read-only filesystem — nothing written to local disk survives between requests or function instances, which breaks a multi-step flow (create subscription → defer → notice → charge) that spans several requests. `lib/db/queries.ts` talks to Postgres over HTTP via `@neondatabase/serverless` (no persistent connection to manage, safe to call from any serverless invocation).
 
 ## Testing the end-to-end flow
 
@@ -70,4 +81,4 @@ The SQLite file (`data/platter.db`) is created on first use and is gitignored �
 - **MIT body**: exactly `amount, currency, confirm, customer_id, profile_id, off_session, mandate_id` — nothing else. Adding `payment_method`, `payment_method_type`, or `connector` breaks routing with `IR_39` on Braintree.
 - **Free trial**: Braintree rejects `amount: 0` outright (`error 81531`), so signup charges a small disclosed $0.50 card-verification fee (`TRIAL_VERIFICATION_AMOUNT`) while the mandate's authorization ceiling is set to the real plan price — confirmed these can differ in a single CIT call.
 - **The notice gate** (`NOTICE_WINDOW_HOURS`, default 24h) follows RBI's e-mandate pre-debit notification rule. A missing notice **defers** the charge (pushes `next_billing_at` out by `NOTICE_DEFERRAL_HOURS` and logs why) rather than blocking it — a compliance miss should cost a delayed charge, not turn into lost revenue.
-- The db connection (`lib/db/client.ts`) is lazily opened on first query, not at module import — eagerly opening it as an import-time side effect once raced Next's parallel build workers against the same sqlite file (`SQLITE_BUSY`).
+- The db client (`lib/db/client.ts`) is lazily constructed on first query, not at module import — reading `DATABASE_URL` and constructing the client eagerly as an import-time side effect broke Next's build-time page-data collection (which imports every route module without invoking it) whenever the env var wasn't set yet. Same lesson learned twice: once with the original sqlite connection racing parallel build workers, again here with Postgres before the store existed.

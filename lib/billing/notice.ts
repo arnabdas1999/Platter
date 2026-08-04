@@ -17,8 +17,8 @@ const NOTICE_WINDOW_HOURS = Number(
  * payload is marked `simulated: true` so this is visible in the record
  * itself, not just in the UI.
  */
-export function sendSimulatedNotice(subscriptionId: string): SubscriptionEvent {
-  const subscription = getSubscription(subscriptionId);
+export async function sendSimulatedNotice(subscriptionId: string): Promise<SubscriptionEvent> {
+  const subscription = await getSubscription(subscriptionId);
   if (!subscription) {
     throw new Error(`Subscription ${subscriptionId} not found`);
   }

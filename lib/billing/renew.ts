@@ -33,7 +33,7 @@ export type RenewalOutcome =
  * behind it.
  */
 export async function runRenewal(subscriptionId: string): Promise<RenewalOutcome> {
-  const subscription = getSubscription(subscriptionId);
+  const subscription = await getSubscription(subscriptionId);
   if (!subscription) {
     throw new Error(`Subscription ${subscriptionId} not found`);
   }
@@ -42,10 +42,10 @@ export async function runRenewal(subscriptionId: string): Promise<RenewalOutcome
   }
 
   // --- the gate ---
-  const gate = evaluateNoticeGate(subscriptionId, subscription.next_billing_at, NOTICE_WINDOW_HOURS);
+  const gate = await evaluateNoticeGate(subscriptionId, subscription.next_billing_at, NOTICE_WINDOW_HOURS);
 
   if (!gate.allowed) {
-    recordEvent({
+    await recordEvent({
       subscriptionId,
       type: "charge_deferred",
       payload: { reason: gate.reason, scheduled_at: subscription.next_billing_at },
@@ -54,12 +54,12 @@ export async function runRenewal(subscriptionId: string): Promise<RenewalOutcome
       new Date(subscription.next_billing_at),
       NOTICE_DEFERRAL_HOURS
     ).toISOString();
-    const updated = updateSubscription(subscriptionId, { next_billing_at: deferredTo });
+    const updated = await updateSubscription(subscriptionId, { next_billing_at: deferredTo });
     return { outcome: "deferred", subscription: updated, reason: gate.reason };
   }
 
   // --- gate passed: fire the charge ---
-  recordChargeAttempted(subscriptionId);
+  await recordChargeAttempted(subscriptionId);
 
   const { data } = await chargeOffSessionMandate({
     customerId: subscription.customer_id,
@@ -69,11 +69,11 @@ export async function runRenewal(subscriptionId: string): Promise<RenewalOutcome
   });
 
   if (data.status === "succeeded") {
-    const updated = recordChargeSucceeded(subscriptionId, data.payment_id, data);
+    const updated = await recordChargeSucceeded(subscriptionId, data.payment_id, data);
     return { outcome: "charged", subscription: updated, paymentId: data.payment_id };
   }
 
-  recordChargeFailed(subscriptionId, data.payment_id ?? null, data);
+  await recordChargeFailed(subscriptionId, data.payment_id ?? null, data);
   return {
     outcome: "charge_failed",
     subscription,

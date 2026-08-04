@@ -9,14 +9,16 @@ const TIERS: { name: string; description: string; amount: number }[] = [
   { name: "Family", description: "Everything in Platter+, shared across 5 members", amount: 1499 },
 ];
 
-export function getOrCreatePlatterPlans(): Plan[] {
-  return TIERS.map((tier) =>
-    getOrCreatePlan({
-      name: tier.name,
-      description: tier.description,
-      amount: tier.amount,
-      currency: CURRENCY,
-      interval: "month",
-    })
+export async function getOrCreatePlatterPlans(): Promise<Plan[]> {
+  return Promise.all(
+    TIERS.map((tier) =>
+      getOrCreatePlan({
+        name: tier.name,
+        description: tier.description,
+        amount: tier.amount,
+        currency: CURRENCY,
+        interval: "month",
+      })
+    )
   );
 }

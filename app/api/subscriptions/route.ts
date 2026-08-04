@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     subscription: result.subscription,
-    events: listEvents(result.subscription.id),
+    events: await listEvents(result.subscription.id),
     raw: result.payment,
   });
 }

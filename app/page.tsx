@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 const FEATURED_PLAN_NAME = "Platter+";
 
-export default function Home() {
-  const plans = getOrCreatePlatterPlans();
+export default async function Home() {
+  const plans = await getOrCreatePlatterPlans();
 
   return (
     <div className="container" style={{ padding: "3.5rem 1.5rem 5rem", display: "flex", flexDirection: "column", gap: "2.5rem" }}>

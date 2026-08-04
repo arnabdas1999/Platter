@@ -1,8 +1,8 @@
 import { getSubscription, recordEvent, updateSubscription } from "../db/queries";
 import type { Subscription } from "../db/types";
 
-export function cancelSubscription(subscriptionId: string): Subscription {
-  const subscription = getSubscription(subscriptionId);
+export async function cancelSubscription(subscriptionId: string): Promise<Subscription> {
+  const subscription = await getSubscription(subscriptionId);
   if (!subscription) {
     throw new Error(`Subscription ${subscriptionId} not found`);
   }
@@ -10,7 +10,7 @@ export function cancelSubscription(subscriptionId: string): Subscription {
     return subscription;
   }
 
-  const updated = updateSubscription(subscriptionId, { status: "cancelled" });
-  recordEvent({ subscriptionId, type: "cancelled" });
+  const updated = await updateSubscription(subscriptionId, { status: "cancelled" });
+  await recordEvent({ subscriptionId, type: "cancelled" });
   return updated;
 }
