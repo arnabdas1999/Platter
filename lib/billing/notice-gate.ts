@@ -1,10 +1,13 @@
 import { listEvents } from "../db/queries";
 import type { SubscriptionEvent } from "../db/types";
 
-// RBI's e-mandate framework requires a pre-debit notification at least 24
-// hours before an auto-debit; that's the domain default here. Override via
-// NOTICE_WINDOW_HOURS if the merchant's rule differs.
-export const DEFAULT_NOTICE_WINDOW_HOURS = 24;
+// The required notice window is a property of the obligation being
+// enforced, not a global constant — Visa's post-trial conversion reminder
+// is 7 days, Mastercard's is 7-30 days, and California's ARL promo-to-paid
+// window is 3-21 days. This app's core flow is trial-to-paid conversion, so
+// 7 days (168h) — Visa's rule, and the floor of the others — is the
+// domain default here. Override via NOTICE_WINDOW_HOURS per merchant/rule.
+export const DEFAULT_NOTICE_WINDOW_HOURS = 168;
 
 export type NoticeGateResult =
   | { allowed: true; noticeEvent: SubscriptionEvent }
