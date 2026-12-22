@@ -4,6 +4,19 @@ A fictional food-delivery membership product built to prove one mechanism: **a r
 
 Built on [Hyperswitch](https://docs.hyperswitch.io/) sandbox, with Braintree as the underlying connector.
 
+## When can a renewal proceed?
+
+Suppose a sandbox renewal is scheduled for July 8 at noon UTC. With the default 168-hour window, the [notice check](lib/billing/notice-gate.ts) looks for a `notice_sent` event on that subscription.
+
+| Only recorded notice (UTC) | Decision |
+| --- | --- |
+| July 1 at 11:59 | Block. The notice is one minute too early. |
+| July 1 at 12:00 | Allow. The window includes its starting instant. |
+| July 8 at 12:01 | Block. The notice came after the scheduled charge. |
+| No event | Block. The subscription has no recorded notice. |
+
+Passing this check only permits an attempt. The [renewal handler](lib/billing/renew.ts) handles the payment outcome separately.
+
 ## What's real vs. simulated
 
 Every payment call in this app hits the real Hyperswitch sandbox — mandate setup, the free-trial card-verification charge, and every renewal charge. Nothing about the payment flow, the gate decision, or the database is faked.
