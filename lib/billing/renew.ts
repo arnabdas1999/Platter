@@ -37,6 +37,11 @@ export async function runRenewal(subscriptionId: string): Promise<RenewalOutcome
   if (!subscription) {
     throw new Error(`Subscription ${subscriptionId} not found`);
   }
+  // The scheduler works through a list it read earlier, so the customer may
+  // have cancelled since then.
+  if (subscription.status !== "active" && subscription.status !== "trialing") {
+    throw new Error(`Subscription ${subscriptionId} is ${subscription.status} — not charging it`);
+  }
   if (!subscription.mandate_id) {
     throw new Error(`Subscription ${subscriptionId} has no mandate_id — cannot fire MIT`);
   }
